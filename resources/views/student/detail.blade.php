@@ -1,33 +1,21 @@
-<!DOCTYPE html>
-<html>
-<head>
-    <title>Student Details</title>
-</head>
-<body>
+<x-layouts.app title="Student Details">
+    <h1>Student Details</h1>
 
-<h1>Student Details</h1>
+    <section class="detail-card">
+        <p><strong>ID:</strong> {{ $student->id }}</p>
+        <p><strong>Name:</strong> {{ $student->name }}</p>
+        <p><strong>Email:</strong> {{ $student->email }}</p>
+        <p><strong>Phone:</strong> {{ $student->phone }}</p>
+        <p><strong>Address:</strong> {{ $student->address ?: 'Not provided' }}</p>
+        <p>
+            <strong>Date of Birth:</strong>
+            {{ $student->date_of_birth?->format('d M Y') ?? 'Not provided' }}
+        </p>
+        <p><strong>Age:</strong> {{ $student->age ?? 'Not provided' }}</p>
+    </section>
 
-@if(session('success'))
-    <p style="color: green;">{{ session('success') }}</p>
-@endif
-
-<p><strong>ID:</strong> {{ $student->id }}</p>
-
-<p><strong>Name:</strong> {{ $student->name }}</p>
-
-<p><strong>Email:</strong> {{ $student->email }}</p>
-
-<p><strong>Phone:</strong> {{ $student->phone }}</p>
-
-<p><strong>Address:</strong> {{ $student->address }}</p>
-
-<p><strong>Date of Birth:</strong> {{ $student->date_of_birth }}</p>
-
-<a href="/students/{{ $student->id }}/edit">Edit Student</a>
-
-<br><br>
-
-<a href="/students">Back to Students</a>
-
-</body>
-</html>
+    <p>
+        <a class="button" href="{{ route('students.edit', $student) }}">Edit Student</a>
+        <a class="back-link" href="{{ route('students.index') }}">Back to Students</a>
+    </p>
+</x-layouts.app>

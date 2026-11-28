@@ -1,87 +1,12 @@
-<!DOCTYPE html>
-<html>
-<head>
-    <title>Create Course</title>
-</head>
-<body>
+<x-layouts.app title="Create Course">
+    <h1>Create Course</h1>
 
-<h1>Create Course</h1>
+    <form action="{{ route('courses.store') }}" method="POST" class="form-card">
+        @csrf
+        @include('course._form', ['course' => $course])
 
-@if($errors->any())
-    <div style="color: red;">
-        <h3>Please fix the following errors:</h3>
-        <ul>
-            @foreach($errors->all() as $error)
-                <li>{{ $error }}</li>
-            @endforeach
-        </ul>
-    </div>
-@endif
+        <button type="submit" class="button">Create Course</button>
+    </form>
 
-<form action="/courses" method="POST">
-    @csrf
-
-    <div>
-        <label for="name">Name</label>
-        <input type="text" id="name" name="name"
-               value="{{ old('name') }}" maxlength="255" required>
-    </div>
-
-    <br>
-
-    <div>
-        <label for="description">Description</label>
-        <textarea id="description" name="description">{{ old('description') }}</textarea>
-    </div>
-
-    <br>
-
-    <div>
-        <label for="duration">Duration (weeks)</label>
-        <input type="number" id="duration" name="duration"
-               value="{{ old('duration') }}" min="1" required>
-    </div>
-
-    <br>
-
-    <div>
-        <label for="fee">Fee</label>
-        <input type="number" id="fee" name="fee"
-               value="{{ old('fee') }}" min="0" max="99999999.99"
-               step="0.01" required>
-    </div>
-
-    <br>
-
-    <div>
-        <label for="difficulty">Difficulty</label>
-        <select id="difficulty" name="difficulty" required>
-            <option value="">Select difficulty</option>
-            <option value="Easy" @selected(old('difficulty') === 'Easy')>Easy</option>
-            <option value="Medium" @selected(old('difficulty') === 'Medium')>Medium</option>
-            <option value="Hard" @selected(old('difficulty') === 'Hard')>Hard</option>
-        </select>
-    </div>
-
-    <br>
-
-    <div>
-        <input type="hidden" name="is_active" value="0">
-        <label for="is_active">
-            <input type="checkbox" id="is_active" name="is_active" value="1"
-                   @checked(old('is_active', 1) == 1)>
-            Active
-        </label>
-    </div>
-
-    <br>
-
-    <button type="submit">Create Course</button>
-</form>
-
-<br>
-
-<a href="/courses">Back to Courses</a>
-
-</body>
-</html>
+    <p class="back-link"><a href="{{ route('courses.index') }}">Back to Courses</a></p>
+</x-layouts.app>

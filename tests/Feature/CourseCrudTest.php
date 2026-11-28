@@ -23,7 +23,9 @@ class CourseCrudTest extends TestCase
 
         $this->get('/courses/create')
             ->assertOk()
-            ->assertSee('name="is_active" value="0"', false);
+            ->assertSee('name="is_active" value="0"', false)
+            ->assertSeeText('Training Institute Management System')
+            ->assertSee(route('students.index'));
 
         $this->post('/courses', $courseData)
             ->assertRedirect('/courses')
@@ -37,9 +39,20 @@ class CourseCrudTest extends TestCase
             'is_active' => 1,
         ]);
 
-        $this->get('/courses')->assertOk()->assertSee('Laravel Basics');
-        $this->get("/courses/{$course->id}")->assertOk()->assertSee('An introduction to Laravel.');
-        $this->get("/courses/{$course->id}/edit")->assertOk();
+        $this->get('/courses')
+            ->assertOk()
+            ->assertSee('Laravel Basics')
+            ->assertSeeText('Training Institute Management System')
+            ->assertSee(route('students.index'));
+
+        $this->get("/courses/{$course->id}")
+            ->assertOk()
+            ->assertSee('An introduction to Laravel.')
+            ->assertSeeText('Training Institute Management System');
+
+        $this->get("/courses/{$course->id}/edit")
+            ->assertOk()
+            ->assertSeeText('Training Institute Management System');
 
         $this->put("/courses/{$course->id}", [
             ...$courseData,
@@ -81,5 +94,10 @@ class CourseCrudTest extends TestCase
             ]);
 
         $this->assertDatabaseCount('courses', 0);
+    }
+
+    public function test_missing_course_returns_not_found(): void
+    {
+        $this->get(route('courses.show', 999999))->assertNotFound();
     }
 }
