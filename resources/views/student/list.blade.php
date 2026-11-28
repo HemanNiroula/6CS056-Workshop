@@ -15,6 +15,10 @@
 
 <br><br>
 
+<a href="/courses">Courses</a>
+
+<br><br>
+
 <table border="1" cellpadding="10">
     <thead>
         <tr>
