@@ -5,14 +5,17 @@ namespace App\Http\Controllers;
 use App\Models\Course;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 
 class CourseController extends Controller
 {
-    public function index(): View
+    public function index(Request $request): View
     {
+        $user = $request->user();
+
         return view('course.list', [
-            'courses' => Course::all(),
+            'courses' => $user->role === 'admin' ? Course::all() : $user->courses()->get(),
         ]);
     }
 
@@ -25,7 +28,7 @@ class CourseController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
-        $course = Course::create($request->validate($this->rules()));
+        $course = $request->user()->courses()->create($request->validate($this->rules()));
 
         return redirect()->route('courses.index')
             ->with('success', "Course {$course->name} created successfully!");
@@ -33,6 +36,8 @@ class CourseController extends Controller
 
     public function show(Course $course): View
     {
+        Gate::authorize('manage-course', $course);
+
         return view('course.detail', [
             'course' => $course,
         ]);
@@ -40,6 +45,8 @@ class CourseController extends Controller
 
     public function edit(Course $course): View
     {
+        Gate::authorize('manage-course', $course);
+
         return view('course.edit', [
             'course' => $course,
         ]);
@@ -47,6 +54,8 @@ class CourseController extends Controller
 
     public function update(Request $request, Course $course): RedirectResponse
     {
+        Gate::authorize('manage-course', $course);
+
         $course->update($request->validate($this->rules()));
 
         return redirect()->route('courses.show', $course)
@@ -55,6 +64,8 @@ class CourseController extends Controller
 
     public function destroy(Course $course): RedirectResponse
     {
+        Gate::authorize('manage-course', $course);
+
         $course->delete();
 
         return redirect()->route('courses.index')
