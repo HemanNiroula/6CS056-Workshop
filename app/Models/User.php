@@ -19,9 +19,6 @@ class User extends Authenticatable
 
     protected $attributes = ['role' => 'user'];
 
-    /**
-     * Get the courses owned by this user.
-     */
     public function courses(): HasMany
     {
         return $this->hasMany(Course::class);

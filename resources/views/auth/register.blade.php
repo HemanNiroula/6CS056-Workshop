@@ -1,7 +1,7 @@
 <x-layouts.app title="Register">
     <h1>Register</h1>
 
-    <form action="{{ route('register.store') }}" method="POST">
+    <form action="{{ route('register.store') }}" method="POST" class="form-card">
         @csrf
 
         <x-form-input name="name" label="Name" autocomplete="name" required />

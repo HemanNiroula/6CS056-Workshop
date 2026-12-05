@@ -17,25 +17,33 @@ class Workshop4Test extends TestCase
     {
         $this->get('/register')->assertOk();
         $this->post('/register', $this->registration())->assertRedirect('/courses');
-        $this->assertAuthenticatedAs(User::whereEmail('learner@example.test')->sole());
+        $this->assertAuthenticatedAs(User::whereEmail('maya.patel@example.test')->sole());
         $this->get('/courses')->assertOk()->assertSee('Logout');
         $this->get('/register')->assertRedirect('/courses');
     }
 
     public function test_tc02_registration_validation(): void
     {
-        User::factory()->create(['email' => 'taken@example.test']);
+        User::factory()->create(['email' => 'alex.morgan@example.test']);
         $this->postJson('/register', [])->assertUnprocessable()
             ->assertJsonValidationErrors(['name', 'email', 'password', 'password_confirmation']);
 
         foreach ([
-            ['email', 'taken@example.test', 'email'],
+            ['email', 'alex.morgan@example.test', 'email'],
             ['email', 'invalid-email', 'email'],
             ['password_confirmation', 'different-password', 'password'],
             ['password', ['invalid'], 'password'],
+            ['name', str_repeat('A', 256), 'name'],
         ] as [$field, $value, $error]) {
             $this->postJson('/register', $this->registration([$field => $value]))
                 ->assertUnprocessable()->assertJsonValidationErrors($error);
+        }
+
+        foreach ([str_repeat('a', 73), "Password\0example"] as $password) {
+            $this->postJson('/register', $this->registration([
+                'password' => $password,
+                'password_confirmation' => $password,
+            ]))->assertUnprocessable()->assertJsonValidationErrors('password');
         }
 
         $this->assertDatabaseCount('users', 1);
@@ -46,7 +54,7 @@ class Workshop4Test extends TestCase
     {
         $this->post('/register', $this->registration(['role' => 'admin']))->assertRedirect('/courses');
         $this->assertSame('user', auth()->user()->role);
-        $this->assertDatabaseHas('users', ['email' => 'learner@example.test', 'role' => 'user']);
+        $this->assertDatabaseHas('users', ['email' => 'maya.patel@example.test', 'role' => 'user']);
     }
 
     public function test_tc04_successful_login(): void
@@ -113,36 +121,54 @@ class Workshop4Test extends TestCase
         $this->withSession(['marker' => true]);
         $session = $this->app['session.store'];
         $previousId = $session->getId();
+        $previousToken = $session->token();
 
         $this->withCookie($session->getName(), $previousId)
-            ->post('/login', ['email' => $user->email, 'password' => 'password'])->assertRedirect('/courses');
+            ->post('/login', ['email' => $user->email, 'password' => 'password'])
+            ->assertRedirect('/courses')->assertSessionHas('marker', true);
 
         $this->assertAuthenticatedAs($user);
         $this->assertNotSame($previousId, $session->getId());
+        $this->assertNotSame($previousToken, $session->token());
     }
 
     public function test_tc09_password_is_stored_as_a_hash(): void
     {
         $this->post('/register', $this->registration())->assertRedirect('/courses');
-        $user = User::whereEmail('learner@example.test')->sole();
+        $user = User::whereEmail('maya.patel@example.test')->sole();
 
         $this->assertNotSame('WorkshopPassword123', $user->password);
         $this->assertTrue(Hash::check('WorkshopPassword123', $user->password));
     }
 
+    public function test_password_that_resembles_a_hash_is_treated_as_plain_text(): void
+    {
+        $password = Hash::make('ExamplePassword123');
+
+        $this->post('/register', $this->registration([
+            'password' => $password,
+            'password_confirmation' => $password,
+        ]))->assertRedirect('/courses');
+
+        $user = User::whereEmail('maya.patel@example.test')->sole();
+
+        $this->assertNotSame($password, $user->password);
+        $this->assertTrue(Hash::check($password, $user->password));
+    }
+
     public function test_tc10_owner_isolation(): void
     {
         [$owner, $other] = User::factory()->count(2)->create();
-        $course = $owner->courses()->create($this->courseData('Private Course'));
-        $visible = $other->courses()->create($this->courseData('Visible Course'));
+        $course = $owner->courses()->create($this->courseData('Big Data'));
+        $visible = $other->courses()->create($this->courseData('Web Development'));
         $uri = route('courses.show', $course);
 
         $this->actingAs($other)->get('/courses')->assertOk()->assertSee($visible->name)->assertDontSee($course->name);
         $this->get($uri)->assertForbidden();
         $this->get("$uri/edit")->assertForbidden();
-        $this->put($uri, $this->courseData('Unauthorized Edit'))->assertForbidden();
+        $this->put($uri, $this->courseData('Data Analytics'))->assertForbidden();
         $this->delete($uri)->assertForbidden();
-        $this->assertDatabaseHas('courses', ['id' => $course->id, 'name' => 'Private Course', 'user_id' => $owner->id]);
+        $this->assertDatabaseHas('courses', ['id' => $course->id, 'name' => 'Big Data', 'user_id' => $owner->id]);
     }
 
     public function test_tc11_administrator_can_manage_all_courses(): void
@@ -154,45 +180,45 @@ class Workshop4Test extends TestCase
         $this->assertTrue(Hash::check('Admin@123', $admin->password));
 
         [$firstOwner, $secondOwner] = User::factory()->count(2)->create();
-        $first = $firstOwner->courses()->create($this->courseData('First Private Course'));
-        $second = $secondOwner->courses()->create($this->courseData('Second Private Course'));
+        $first = $firstOwner->courses()->create($this->courseData('Artificial Intelligence'));
+        $second = $secondOwner->courses()->create($this->courseData('Cyber Security'));
         $firstUri = route('courses.show', $first);
         $secondUri = route('courses.show', $second);
 
         $this->actingAs($admin)->get('/courses')->assertOk()->assertSee($first->name)->assertSee($second->name);
         $this->get($firstUri)->assertOk();
         $this->get("$secondUri/edit")->assertOk();
-        $this->put($firstUri, $this->courseData('Admin Edit') + ['user_id' => $admin->id])->assertRedirect($firstUri);
-        $this->assertDatabaseHas('courses', ['id' => $first->id, 'name' => 'Admin Edit', 'user_id' => $firstOwner->id]);
+        $this->put($firstUri, $this->courseData('Applied Artificial Intelligence') + ['user_id' => $admin->id])->assertRedirect($firstUri);
+        $this->assertDatabaseHas('courses', ['id' => $first->id, 'name' => 'Applied Artificial Intelligence', 'user_id' => $firstOwner->id]);
         $this->delete($secondUri)->assertRedirect('/courses');
         $this->assertModelMissing($second);
         $this->get('/courses/create')->assertOk();
-        $this->post('/courses', $this->courseData('Admin Course'))->assertRedirect('/courses');
-        $this->assertDatabaseHas('courses', ['name' => 'Admin Course', 'user_id' => $admin->id]);
+        $this->post('/courses', $this->courseData('Software Engineering'))->assertRedirect('/courses');
+        $this->assertDatabaseHas('courses', ['name' => 'Software Engineering', 'user_id' => $admin->id]);
     }
 
     public function test_tc12_course_creation_uses_the_authenticated_owner(): void
     {
         [$user, $other] = User::factory()->count(2)->create();
-        $this->actingAs($user)->post('/courses', $this->courseData('Correct Owner') + ['user_id' => $other->id])
+        $this->actingAs($user)->post('/courses', $this->courseData('Database Management') + ['user_id' => $other->id])
             ->assertRedirect('/courses');
 
         $this->assertSame($user->id, $user->courses()->sole()->user->id);
-        $this->assertDatabaseHas('courses', ['name' => 'Correct Owner', 'user_id' => $user->id]);
+        $this->assertDatabaseHas('courses', ['name' => 'Database Management', 'user_id' => $user->id]);
     }
 
     public function test_regular_user_can_manage_own_course(): void
     {
         [$user, $other] = User::factory()->count(2)->create();
         $this->actingAs($user)->get('/courses/create')->assertOk();
-        $this->post('/courses', $this->courseData('My Course'))->assertRedirect('/courses');
+        $this->post('/courses', $this->courseData('Web Development'))->assertRedirect('/courses');
         $course = $user->courses()->sole();
         $uri = route('courses.show', $course);
 
-        $this->get($uri)->assertOk()->assertSee('My Course');
+        $this->get($uri)->assertOk()->assertSee('Web Development');
         $this->get("$uri/edit")->assertOk();
-        $this->put($uri, $this->courseData('Updated Course') + ['user_id' => $other->id])->assertRedirect($uri);
-        $this->assertDatabaseHas('courses', ['id' => $course->id, 'name' => 'Updated Course', 'user_id' => $user->id]);
+        $this->put($uri, $this->courseData('Advanced Web Development') + ['user_id' => $other->id])->assertRedirect($uri);
+        $this->assertDatabaseHas('courses', ['id' => $course->id, 'name' => 'Advanced Web Development', 'user_id' => $user->id]);
         $this->delete($uri)->assertRedirect('/courses');
         $this->assertModelMissing($course);
     }
@@ -200,18 +226,18 @@ class Workshop4Test extends TestCase
     public function test_students_are_shared_between_authenticated_users(): void
     {
         [$first, $second] = User::factory()->count(2)->create();
-        $data = ['name' => 'Shared Student', 'email' => 'shared@example.test', 'phone' => '0123456789'];
+        $data = ['name' => 'Aisha Khan', 'email' => 'aisha.khan@example.test', 'phone' => '01632 960101'];
 
         $this->actingAs($first)->get('/students/create')->assertOk();
         $this->post('/students', $data)->assertRedirect('/students');
         $student = Student::whereEmail($data['email'])->sole();
         $uri = route('students.show', $student);
 
-        $this->actingAs($second)->get('/students')->assertOk()->assertSee('Shared Student');
+        $this->actingAs($second)->get('/students')->assertOk()->assertSee('Aisha Khan');
         $this->get($uri)->assertOk();
         $this->get("$uri/edit")->assertOk();
-        $this->put($uri, array_replace($data, ['name' => 'Updated Student']))->assertRedirect($uri);
-        $this->assertDatabaseHas('students', ['id' => $student->id, 'name' => 'Updated Student']);
+        $this->put($uri, array_replace($data, ['name' => 'Aisha Rahman']))->assertRedirect($uri);
+        $this->assertDatabaseHas('students', ['id' => $student->id, 'name' => 'Aisha Rahman']);
         $this->delete($uri)->assertRedirect('/students');
         $this->assertModelMissing($student);
     }
@@ -219,8 +245,8 @@ class Workshop4Test extends TestCase
     private function registration(array $overrides = []): array
     {
         return array_replace([
-            'name' => 'Workshop Student',
-            'email' => 'learner@example.test',
+            'name' => 'Maya Patel',
+            'email' => 'maya.patel@example.test',
             'password' => 'WorkshopPassword123',
             'password_confirmation' => 'WorkshopPassword123',
         ], $overrides);
@@ -228,6 +254,6 @@ class Workshop4Test extends TestCase
 
     private function courseData(string $name): array
     {
-        return ['name' => $name, 'duration' => 12, 'fee' => 25, 'difficulty' => 'Easy', 'is_active' => true];
+        return ['name' => $name, 'duration' => 12, 'fee' => 325, 'difficulty' => 'Medium', 'is_active' => true];
     }
 }

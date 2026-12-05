@@ -15,9 +15,9 @@
 
             @guest
                 <a href="{{ route('register') }}"
-                   @class(['active' => request()->routeIs('register*')])>Register</a>
+                   @class(['active' => request()->routeIs('register', 'register.*')])>Register</a>
                 <a href="{{ route('login') }}"
-                   @class(['active' => request()->routeIs('login*')])>Login</a>
+                   @class(['active' => request()->routeIs('login', 'login.*')])>Login</a>
             @endguest
         </div>
     </div>
